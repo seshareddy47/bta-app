@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import logo from '../assets/logo.png';
 
 export function SignupPage() {
   const { signup } = useAuth();
@@ -56,7 +55,7 @@ export function SignupPage() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-card__brand">
-          <img className="auth-brand-logo" src={logo} alt="" />
+          <img className="auth-brand-logo" src={`${import.meta.env.BASE_URL}logo.jpeg`} alt="" />
           <h1>Bala Tripura Arcade</h1>
           <p>Create Account</p>
         </div>

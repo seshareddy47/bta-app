@@ -2,7 +2,6 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types';
-import logo from '../assets/logo.png';
 import {
   IconDashboard, IconSales, IconEmployees, IconPackage, IconReports, IconLogout, IconService,
 } from './Icons';
@@ -29,7 +28,7 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar__logo">
-        <img className="sidebar__logo-image" src={logo} alt="" />
+        <img className="sidebar__logo-image" src={`${import.meta.env.BASE_URL}logo.jpeg`} alt="" />
         <div>
           <span className="sidebar__logo-brand">Bala Tripura Arcade</span>
           <span className="sidebar__logo-sub">Shop Manager</span>

@@ -12,7 +12,10 @@ export interface User {
 }
 
 // ─── Employees ───────────────────────────────────────────────────────────────
-export type EmployeeRole = 'manager' | 'sales' | 'technician' | 'admin';
+export type EmployeeRole =
+  | 'manager' | 'sales' | 'technician' | 'admin'
+  | 'proprietor' | 'business-manager' | 'head-of-marketing' | 'stock-manager'
+  | 'receptionist' | 'helper' | 'service';
 export type EmployeeStatus = 'active' | 'inactive';
 
 export interface Employee {
@@ -25,6 +28,7 @@ export interface Employee {
   joinDate: string;
   salary: number;
   status: EmployeeStatus;
+  location?: string;
 }
 
 // ─── Stock ───────────────────────────────────────────────────────────────────

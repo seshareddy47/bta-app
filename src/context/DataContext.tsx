@@ -6,12 +6,22 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './AuthContext';
 import { deleteServiceRecord, loadServiceData, toServicePayload, type ServiceTechnician } from '../utils/serviceOperations';
 
+interface ServiceAssignment {
+  service_id: string;
+  technician_id: string;
+  technician_name: string;
+  assigned_at: string;
+  updated_at: string;
+  history_id: string;
+}
+
 interface DataContextValue {
   // Employees
   employees: Employee[];
-  addEmployee: (emp: Employee) => void;
-  updateEmployee: (emp: Employee) => void;
-  deleteEmployee: (id: string) => void;
+  addEmployee: (emp: Employee) => Promise<{ success: boolean; error?: string }>;
+  updateEmployee: (emp: Employee) => Promise<{ success: boolean; error?: string }>;
+  deleteEmployee: (id: string) => Promise<{ success: boolean; error?: string; referenced?: boolean }>;
+  deactivateEmployee: (id: string) => Promise<{ success: boolean; error?: string }>;
   // Stocks
   stocks: Stock[];
   addStock: (stock: Stock) => void;
@@ -32,6 +42,10 @@ interface DataContextValue {
   addService: (service: ServiceRequest) => Promise<{ success: boolean; error?: string }>;
   updateService: (service: ServiceRequest) => Promise<{ success: boolean; error?: string }>;
   deleteService: (id: string) => Promise<{ success: boolean; error?: string }>;
+  assignServiceTechnician: (serviceId: string, technicianId: string, expectedTechnicianId: string | null) => Promise<{
+    success: boolean; error?: string; assignment?: ServiceAssignment;
+  }>;
+  recordServiceWhatsAppHandoff: (historyId: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -162,19 +176,64 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated, authLoading, user?.id, user?.role]);
 
   // ── Employees ──────────────────────────────────────────────────────────────
-  function addEmployee(emp: Employee) {
-    setEmployees((prev) => [...prev, emp]);
-    void supabase.from('employees').insert(emp).then(({ error }) => {
-      if (error) setEmployees((prev) => prev.filter((e) => e.id !== emp.id));
-    });
+  async function addEmployee(emp: Employee): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { data, error } = await supabase.from('employees')
+        .insert({ ...emp, location: emp.location ?? '' }).select().single();
+      if (error) return { success: false, error: error.message };
+      if (!data) return { success: false, error: 'The employee was not returned after saving.' };
+      setEmployees((previous) => [...previous.filter((employee) => employee.id !== emp.id), data as Employee]);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to add employee' };
+    }
   }
-  function updateEmployee(emp: Employee) {
-    setEmployees((prev) => prev.map((e) => (e.id === emp.id ? emp : e)));
-    void supabase.from('employees').update(emp).eq('id', emp.id);
+  async function updateEmployee(emp: Employee): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { data, error } = await supabase.from('employees')
+        .update({ ...emp, location: emp.location ?? '' }).eq('id', emp.id).select().maybeSingle();
+      if (error) return { success: false, error: error.message };
+      if (!data) return { success: false, error: 'Employee changed or is no longer accessible. Refresh and try again.' };
+      setEmployees((previous) => previous.map((employee) => employee.id === emp.id ? data as Employee : employee));
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to update employee' };
+    }
   }
-  function deleteEmployee(id: string) {
-    setEmployees((prev) => prev.filter((e) => e.id !== id));
-    void supabase.from('employees').delete().eq('id', id);
+  async function deleteEmployee(id: string): Promise<{ success: boolean; error?: string; referenced?: boolean }> {
+    try {
+      const { data, error } = await supabase.from('employees')
+        .delete().eq('id', id).select('id').maybeSingle();
+      if (error) return {
+        success: false,
+        referenced: error.code === '23503',
+        error: error.code === '23503'
+          ? 'This employee is linked to existing sales or service records. Deactivate the employee to preserve that history.'
+          : error.message,
+      };
+      if (!data) return { success: false, error: 'Employee not found or no longer accessible.' };
+      setEmployees((previous) => previous.filter((employee) => employee.id !== id));
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to delete employee' };
+    }
+  }
+  async function deactivateEmployee(id: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { data, error } = await supabase.from('employees')
+        .update({ status: 'inactive' }).eq('id', id).select('id,status').maybeSingle();
+      if (error) return { success: false, error: error.message };
+      if (!data) return { success: false, error: 'Employee not found or no longer accessible.' };
+      setEmployees((previous) => previous.map((employee) => employee.id === id
+        ? { ...employee, status: 'inactive' }
+        : employee));
+      setServiceTechnicians((previous) => previous.map((technician) => technician.id === id
+        ? { ...technician, status: 'inactive' }
+        : technician));
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Failed to deactivate employee' };
+    }
   }
 
   // ── Stocks ─────────────────────────────────────────────────────────────────
@@ -310,14 +369,43 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return result;
   }
 
+  async function assignServiceTechnician(
+    serviceId: string, technicianId: string, expectedTechnicianId: string | null,
+  ): Promise<{ success: boolean; error?: string; assignment?: ServiceAssignment }> {
+    const { data, error } = await supabase.rpc('assign_service_technician', {
+      p_service_id: serviceId,
+      p_technician_id: technicianId,
+      p_expected_technician_id: expectedTechnicianId,
+    });
+    if (error) return { success: false, error: error.message };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return { success: false, error: 'The assignment was not confirmed by the database.' };
+
+    const assignment = row as ServiceAssignment;
+    setServices((previous) => previous.map((service) => service.id === assignment.service_id
+      ? {
+        ...service,
+        technicianId1: assignment.technician_id,
+        technicianName1: assignment.technician_name,
+        updatedAt: assignment.updated_at,
+      }
+      : service));
+    return { success: true, assignment };
+  }
+
+  async function recordServiceWhatsAppHandoff(historyId: string): Promise<{ success: boolean; error?: string }> {
+    const { error } = await supabase.rpc('record_service_whatsapp_handoff', { p_history_id: historyId });
+    return error ? { success: false, error: error.message } : { success: true };
+  }
+
   return (
     <DataContext.Provider
       value={{
-        employees, addEmployee, updateEmployee, deleteEmployee,
+        employees, addEmployee, updateEmployee, deleteEmployee, deactivateEmployee,
         stocks, addStock, updateStock, deleteStock, decrementStock,
         sales, addSale, updateSale, deleteSale,
         services, serviceTechnicians, servicesLoading, servicesError, refreshServices,
-        addService, updateService, deleteService,
+        addService, updateService, deleteService, assignServiceTechnician, recordServiceWhatsAppHandoff,
       }}
     >
       {children}

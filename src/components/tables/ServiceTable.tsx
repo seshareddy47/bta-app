@@ -17,7 +17,7 @@ const STATUS_BADGE: Record<ServiceStatus, string> = {
 };
 
 const STATUS_LABELS: Record<ServiceStatus, string> = {
-  open: 'Open', 'in-progress': 'In Progress', completed: 'Completed', cancelled: 'Cancelled', urgent: 'Urgent',
+  open: 'Open', 'in-progress': 'In Progress', completed: 'Completed', cancelled: 'Cancelled', urgent: 'Legacy status',
 };
 
 const COMPLAINT_TYPE_LABELS: Record<ComplaintType, string> = {
@@ -39,7 +39,7 @@ export function ServiceTable() {
   const [editSvc, setEditSvc] = useState<ServiceRequest | null>(null);
   const [notesSvc, setNotesSvc] = useState<ServiceRequest | null>(null);
   const [search, setSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState<ServiceStatus | 'all'>('all');
+  const [filterStatus, setFilterStatus] = useState<Exclude<ServiceStatus, 'urgent'> | 'all'>('all');
 
   async function handleDelete(service: ServiceRequest) {
     setDeletingId(service.id);
@@ -96,7 +96,7 @@ export function ServiceTable() {
             style={{ maxWidth: '260px' }}
           />
           <div className="filter-tabs">
-            {(['all', 'open', 'in-progress', 'completed', 'cancelled', 'urgent'] as const).map((f) => (
+            {(['all', 'open', 'in-progress', 'completed', 'cancelled'] as const).map((f) => (
               <button
                 key={f}
                 className={`filter-tab${filterStatus === f ? ' filter-tab--active' : ''}`}
@@ -155,7 +155,10 @@ export function ServiceTable() {
                     <td>{svc.technicianName1 || '—'}</td>
                     <td>{svc.technicianName2 || '—'}</td>
                     <td>
-                      <span className={`badge ${STATUS_BADGE[svc.status]}`}>{STATUS_LABELS[svc.status]}</span>
+                      <span className={`badge ${STATUS_BADGE[svc.status]}`}
+                        title={svc.status === 'urgent' ? 'Previously marked Urgent; edit to change status' : undefined}>
+                        {STATUS_LABELS[svc.status]}
+                      </span>
                     </td>
                     <td>
                       <div className="action-btns">
