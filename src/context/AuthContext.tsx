@@ -93,7 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
-      options: { data: { name: name.trim() } },
+      options: {
+        data: { name: name.trim() },
+        emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href,
+      },
     });
     if (error) return { success: false, error: error.message };
     if (!data.user) return { success: false, error: 'Signup failed' };

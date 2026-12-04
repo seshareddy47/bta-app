@@ -11,6 +11,8 @@
 
 Admins can access all pages. Service users can access only Dashboard and Service; their dashboard shows a welcome message. If legacy stock accounts exist, reassign them before applying the two-role migration.
 
+For email confirmation, set the Supabase Authentication URL Configuration **Site URL** to the production app URL and add the app URLs (including development URLs, if needed) to **Redirect URLs**. Signup requests redirect back to the app origin where signup started; Supabase must allow that URL or it falls back to the Site URL. Use `{{ .ConfirmationURL }}` in the confirmation email template. Configuration changes apply to newly sent emails.
+
 On the Service page, Urgent includes only open requests whose complaint date is more than five calendar days ago. The Urgent count appears when there are matching requests. These requests retain their Open status in the table and are also included in the Open count and filter. Existing manually marked Urgent statuses are retained until changed, appear as legacy statuses in the table, and are not included in the Urgent count.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
