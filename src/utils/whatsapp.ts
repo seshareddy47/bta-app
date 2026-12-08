@@ -1,4 +1,5 @@
 import type { ServiceRequest } from '../types';
+import { COMPLAINT_TYPE_LABELS } from './complaintTypes.ts';
 
 export interface WhatsAppTechnician {
   name: string;
@@ -48,17 +49,7 @@ function indiaDate(value: string | Date): string {
 }
 
 function complaintLabel(type: ServiceRequest['complaintType']): string {
-  const labels: Record<ServiceRequest['complaintType'], string> = {
-    installation: 'Installation',
-    'gas-refill': 'Gas Refill',
-    repair: 'Repair',
-    maintenance: 'Maintenance',
-    'noise-issue': 'Noise Issue',
-    'water-leakage': 'Water Leakage',
-    'remote-issue': 'Remote Issue',
-    other: 'Other',
-  };
-  return labels[type] ?? '';
+  return COMPLAINT_TYPE_LABELS[type] ?? '';
 }
 
 export function generateTechnicianWhatsAppMessage(

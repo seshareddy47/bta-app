@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/helpers';
+import { COMPLAINT_TYPE_LABELS } from '../../utils/complaintTypes';
 import { AddServiceForm } from '../forms/AddServiceForm';
 import { ServiceFormHeader } from '../ServiceFormHeader';
 import { Modal } from '../Modal';
-import { IconEdit, IconTrash, IconNote } from '../Icons';
-import type { ServiceRequest, ServiceStatus, ComplaintType } from '../../types';
+import { IconTrash, IconNote } from '../Icons';
+import type { ServiceRequest, ServiceStatus } from '../../types';
 
 const STATUS_BADGE: Record<ServiceStatus, string> = {
   open: 'badge--danger',
@@ -18,17 +19,6 @@ const STATUS_BADGE: Record<ServiceStatus, string> = {
 
 const STATUS_LABELS: Record<ServiceStatus, string> = {
   open: 'Open', 'in-progress': 'In Progress', completed: 'Completed', cancelled: 'Cancelled', urgent: 'Legacy status',
-};
-
-const COMPLAINT_TYPE_LABELS: Record<ComplaintType, string> = {
-  installation: 'Installation',
-  'gas-refill': 'Gas Refill',
-  repair: 'Repair',
-  maintenance: 'Maintenance',
-  'noise-issue': 'Noise Issue',
-  'water-leakage': 'Water Leakage',
-  'remote-issue': 'Remote Issue',
-  other: 'Other',
 };
 
 export function ServiceTable() {
@@ -114,19 +104,19 @@ export function ServiceTable() {
               <tr>
                 <th>Serial No</th>
                 <th>Service No</th>
+                <th>Status</th>
                 <th>Complaint Date</th>
                 <th>Customer Name</th>
                 <th>Mobile</th>
                 <th>Area</th>
                 <th>Town/Village</th>
-                <th>Invoice Number</th>
-                <th>Invoice Date</th>
-                <th>Model Number</th>
                 <th>Type of Complaint</th>
                 <th>Attended Date</th>
                 <th>Technician 1</th>
                 <th>Technician 2</th>
-                <th>Status</th>
+                <th>Invoice Number</th>
+                <th>Invoice Date</th>
+                <th>Model Number</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -139,38 +129,51 @@ export function ServiceTable() {
                 </tr>
               ) : (
                 filtered.map((svc) => (
-                  <tr key={svc.id}>
+                  <tr key={svc.id} className="service-table__row" onClick={(event) => {
+                    if (event.target instanceof Element && event.target.closest('button')) return;
+                    setEditSvc(svc);
+                  }}
+                    title="Click to edit service">
                     <td>{svc.serialNo}</td>
-                    <td><span className="emp-id-pill">{svc.serviceNo || '—'}</span></td>
-                    <td>{formatDate(svc.complaintDate)}</td>
-                    <td><strong>{svc.customerName}</strong></td>
-                    <td>{svc.mobile}</td>
-                    <td>{svc.area || '—'}</td>
-                    <td>{svc.townVillage}</td>
-                    <td>{svc.invoiceNumber || '—'}</td>
-                    <td>{svc.invoiceDate ? formatDate(svc.invoiceDate) : '—'}</td>
-                    <td>{svc.modelNumber || '—'}</td>
-                    <td>{COMPLAINT_TYPE_LABELS[svc.complaintType]}</td>
-                    <td>{svc.attendedDate ? formatDate(svc.attendedDate) : '—'}</td>
-                    <td>{svc.technicianName1 || '—'}</td>
-                    <td>{svc.technicianName2 || '—'}</td>
+                    <td>
+                      <button type="button" className="emp-id-pill service-table__edit-link"
+                        aria-label={`Edit service ${svc.serviceNo || svc.serialNo}`}
+                        onClick={() => setEditSvc(svc)}>{svc.serviceNo || '—'}</button>
+                    </td>
                     <td>
                       <span className={`badge ${STATUS_BADGE[svc.status]}`}
                         title={svc.status === 'urgent' ? 'Previously marked Urgent; edit to change status' : undefined}>
                         {STATUS_LABELS[svc.status]}
                       </span>
                     </td>
+                    <td>{formatDate(svc.complaintDate)}</td>
+                    <td><strong>{svc.customerName}</strong></td>
+                    <td>{svc.mobile}</td>
+                    <td>{svc.area || '—'}</td>
+                    <td>{svc.townVillage}</td>
+                    <td>{COMPLAINT_TYPE_LABELS[svc.complaintType]}</td>
+                    <td>{svc.attendedDate ? formatDate(svc.attendedDate) : '—'}</td>
+                    <td>{svc.technicianName1 || '—'}</td>
+                    <td>{svc.technicianName2 || '—'}</td>
+                    <td>{svc.invoiceNumber || '—'}</td>
+                    <td>{svc.invoiceDate ? formatDate(svc.invoiceDate) : '—'}</td>
+                    <td>{svc.modelNumber || '—'}</td>
                     <td>
                       <div className="action-btns">
-                        <button className="btn btn--secondary btn--sm" onClick={() => setEditSvc(svc)} title="Edit" aria-label="Edit service"><IconEdit /></button>
                         <button
                           className={`btn btn--secondary btn--sm ${svc.notes ? 'icon-btn--active' : 'icon-btn--muted'}`}
-                          onClick={() => setNotesSvc(svc)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setNotesSvc(svc);
+                          }}
                           title="Notes"
                           aria-label="View service notes"
                         ><IconNote /></button>
                         <button className="btn btn--danger btn--sm" disabled={deletingId !== null}
-                          onClick={() => setDeleteSvc(svc)} title="Delete" aria-label="Delete service"><IconTrash /></button>
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setDeleteSvc(svc);
+                          }} title="Delete" aria-label="Delete service"><IconTrash /></button>
                       </div>
                     </td>
                   </tr>

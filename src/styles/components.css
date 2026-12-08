@@ -420,6 +420,7 @@
   max-height: 366px;
   flex-direction: column;
   gap: 8px;
+  overflow-y: auto;
 }
 
 .service-map__popup-heading,
@@ -1079,6 +1080,15 @@
 
 .data-table tbody tr:hover {
   background: rgba(80, 64, 240, 0.03);
+}
+
+.service-table__row {
+  cursor: pointer;
+}
+
+.service-table__edit-link {
+  border: 0;
+  cursor: pointer;
 }
 
 .action-btns {

@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { generateId, today } from '../../utils/helpers';
+import { COMPLAINT_TYPE_LABELS } from '../../utils/complaintTypes';
 import { KAKINADA_AREAS, technicianName, technicianOptions } from '../../utils/serviceOperations';
+import { SERVICE_TOWNS } from '../../utils/serviceTowns';
+import { AutocompleteInput } from '../AutocompleteInput';
 import { CustomSelect } from '../CustomSelect';
 import type { ServiceRequest, ComplaintType, ServiceStatus } from '../../types';
 
@@ -11,16 +14,8 @@ interface Props {
   editService?: ServiceRequest;
 }
 
-const COMPLAINT_TYPE_LABELS: Record<ComplaintType, string> = {
-  installation: 'Installation',
-  'gas-refill': 'Gas Refill',
-  repair: 'Repair',
-  maintenance: 'Maintenance',
-  'noise-issue': 'Noise Issue',
-  'water-leakage': 'Water Leakage',
-  'remote-issue': 'Remote Issue',
-  other: 'Other',
-};
+const TOWN_SUGGESTIONS = ['Kakinada', ...SERVICE_TOWNS.map((town) => town.name)]
+  .sort((left, right) => left.localeCompare(right));
 
 export function AddServiceForm({ onClose, editService }: Props) {
   const { serviceTechnicians, addService, updateService } = useData();
@@ -157,21 +152,15 @@ export function AddServiceForm({ onClose, editService }: Props) {
       <div className="form-row">
         <div className="form-group">
           <label className="form-label" htmlFor="svc-town">Town/Village</label>
-          <input className="form-input" id="svc-town" type="text"
-            placeholder="e.g. Kakinada" value={form.townVillage} onChange={set('townVillage')} />
+          <AutocompleteInput id="svc-town" placeholder="e.g. Kakinada" value={form.townVillage}
+            options={TOWN_SUGGESTIONS} onChange={(value) => setValue('townVillage', value)} />
           {errors.townVillage && <span className="form-error">{errors.townVillage}</span>}
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="svc-area">Area (optional)</label>
-          <input className="form-input" id="svc-area" type="text" list="svc-area-suggestions"
-            placeholder="e.g. Surya Rao Peta" value={form.area} onChange={set('area')} />
-          {isKakinada && (
-            <datalist id="svc-area-suggestions">
-              {KAKINADA_AREAS.map((area) => (
-                <option key={area} value={area} />
-              ))}
-            </datalist>
-          )}
+          <AutocompleteInput id="svc-area" placeholder="e.g. Surya Rao Peta" value={form.area}
+            options={KAKINADA_AREAS} suggestionsEnabled={isKakinada}
+            onChange={(value) => setValue('area', value)} />
         </div>
       </div>
 

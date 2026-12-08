@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Employee, ServiceRequest } from '../types';
+import { SERVICE_TOWNS } from './serviceTowns.ts';
 
 export type ServiceTechnician = Pick<Employee, 'id' | 'empId' | 'name' | 'phone' | 'status'>;
 
@@ -30,6 +31,7 @@ export interface ServiceAreaGroup {
   area: string;
   tickets: ServiceRequest[];
   coordinates: { latitude: number; longitude: number } | null;
+  coordinatePrecision: 'area' | 'town' | null;
 }
 
 export function normalizeLocationName(value: string | null | undefined): string {
@@ -52,6 +54,7 @@ export function groupServicesByArea(
     if (!town || !area || !hasValidCoordinates(coordinate.latitude, coordinate.longitude)) continue;
     coordinateByKey.set(JSON.stringify([town, area]), coordinate);
   }
+  const townCoordinates = new Map(SERVICE_TOWNS.map((town) => [normalizeLocationName(town.name), town]));
 
   const groups = new Map<string, ServiceAreaGroup>();
   for (const service of services) {
@@ -60,7 +63,9 @@ export function groupServicesByArea(
     const key = JSON.stringify([normalizeLocationName(townName), normalizeLocationName(areaName)]);
     let group = groups.get(key);
     if (!group) {
-      const coordinate = coordinateByKey.get(key);
+      const areaCoordinate = coordinateByKey.get(key);
+      const townCoordinate = townCoordinates.get(normalizeLocationName(townName));
+      const coordinate = areaCoordinate ?? townCoordinate;
       group = {
         key,
         town: townName || 'Unknown town',
@@ -69,6 +74,7 @@ export function groupServicesByArea(
         coordinates: coordinate
           ? { latitude: coordinate.latitude, longitude: coordinate.longitude }
           : null,
+        coordinatePrecision: areaCoordinate ? 'area' : townCoordinate ? 'town' : null,
       };
       groups.set(key, group);
     }
@@ -81,34 +87,28 @@ export function groupServicesByArea(
 // Static list of known localities shown as autosuggestions when Town/Village is Kakinada.
 // Users can still type any other value — this is not a restrictive enum.
 export const KAKINADA_AREAS: string[] = [
-  'Bhanugudi Junction', 'Suryarao Peta', 'Rama Rao Peta', 'Ramakrishna Rao Peta', 'Gandhi Nagar',
-  'Ashok Nagar', 'Main Road', 'Cinema Road', 'Temple Street', 'Big Market Street',
-  'Municipal Market Area', 'Railway Station Road', 'Kondayya Palem', 'Pratap Nagar', 'G.O. Colony',
-  'Pallamraju Nagar', 'Srinagar', 'Revenue Colony', 'Sarpavaram', 'Vakalapudi',
-  'Valasapakala', 'Ramanayyapeta', 'Sasikanth Nagar', 'Venkat Nagar', 'Vidyuth Nagar',
-  'Vidya Nagar', 'Lalitha Nagar', 'Nagamalli Thota', 'Jayendra Nagar', 'Siddhartha Nagar',
-  'Suresh Nagar', 'Narasanna Nagar', 'Ranga Rao Nagar', 'Krishna Nagar', 'Balaji Nagar',
-  'Shanti Nagar', 'Sundar Nagar', 'Rajeshwari Nagar', 'Rayudupalem', 'Indrapalem',
-  'Madhavapatnam', 'Gudari Gunta', 'Bank Colony', 'SBI Officers Colony', 'SBI Employees Colony',
-  'RTC Colony', 'Teachers Colony', 'FCI Colony', 'APIIC Colony', 'Income Tax Colony',
-  'Padma Nagar', 'Maruti Nagar', 'Ayodhya Nagar', 'Dwaraka Nagar', 'Srinivasa Nagar',
-  'Venkateswara Nagar', 'Lal Bahadur Nagar', 'Santhosh Nagar', 'Jagannaickpur', 'Jagannadhapuram',
-  'Suryanarayanapuram', 'Satyanarayanapuram', 'Lankadavaripeta', 'Burma Colony', 'Turangi',
-  'Auto Nagar', 'Kummari Veedhi', 'Puramvari Street', 'Rellipeta', 'Thopipeta',
-  'Mallikarjuna Peta', 'Settibalija Peta', 'Gollapeta', 'Seshabgalli', 'Vishnalayam Area',
-  'Ramalayam Area', '3 APSP', 'G.P.T. Colony', 'Police Quarters', 'Anjaneya Nagar',
-  'Rama Krishna Nagar', 'Suryarao Peta Extension', 'J. Rama Rao Peta', 'Boat Club Area', 'NFCL Road Area',
-  'ADB Road Area', 'Chidiga', 'Ganganapalle', 'Kovvada', 'Kovvuru',
-  'Nemam', 'Panduru', 'Penumarthi', 'Repuru', 'Thammavaram',
-  'Thimmapuram', 'Penuguduru', 'Karapa', 'Velangi', 'Chollangi',
-  'Koringa', 'Uppada', 'Komaragiri', 'Vakatippa', 'Ponnada',
-  'Balaji Cheruvu', 'Santhi Nagar', 'Vidyut Nagar', 'Rajendra Nagar', 'Subhadra Nagar',
-  'Sambamurthy Nagar', 'Mehar Nagar', 'Postal Colony', 'Dairy Farm Centre', 'Collectorate Area',
-  'RTO Office Area', 'District Court Area', 'Government General Hospital Area', 'RTC Complex',
-  'Kakinada Town Railway Station Area', 'Kakinada Port Railway Station Area', 'Kakinada Port Area',
-  'Fishing Harbour', 'Beach Road', 'NTR Beach Area', 'JNTU Kakinada Area', 'Atchampeta Junction',
-  'Turangi Road', 'Industrial Area', 'Medaline',
-];
+  'APIIC Colony', 'Ashok Nagar', 'Ayodhya Nagar', 'Bank Colony', 'Bapuji Nagar', 'Bhanugudi',
+  'Bhaskar Nagar', 'Dolphin Colony', 'Dummulapeta', 'Dwaraka Nagar', 'Gandhi Nagar', 'Ganesh Colony',
+  'Gollilapeta', 'Gowri Shankar Peta', 'Jagannadhapuram', 'Jalaripeta', 'J. Ramaraopeta',
+  'Kannayakapu Nagar', 'Kotha Kakinada', 'Lakshmi Nagar', 'Mahalakshmi Nagar', 'Medaline',
+  'Mehar Nagar', 'Muggupeta', 'Mutha Nagar', 'Nagamalli Thota', 'Padmanabha Nagar', 'Pallamraju Nagar',
+  'Parlopeta', 'Police Quarters', 'Postal Colony', 'Pratap Nagar', 'Railway Colony', 'Rajendra Nagar',
+  'Ramaraopeta', 'Ramakrishna Rao Peta', 'Ranadeep Nagar', 'Recharlapeta', 'Rellipeta', 'Revenue Colony',
+  'RTC Colony', 'Salipeta', 'Sambamurthy Nagar', 'Sanjay Nagar', 'Santhi Nagar', 'Sasikanth Nagar',
+  'Settibalija Peta', 'Shivareddy Nagar', 'Srinagar', 'Subhadra Nagar', 'Suryaraopeta', 'Teachers Colony',
+  'Thoorpu Peta', 'Venkat Nagar', 'Venkateswara Nagar', 'Vidyut Nagar', 'Yetimoga', 'ADB Road',
+  'Beach Road', 'Cinema Road', 'Gokul Street', 'Main Road', 'Market Street', 'Military Road',
+  'Narasimha Road', 'NFCL Road', 'Pithapuram Road', 'Revenue Colony Road', 'Samalkot Road',
+  'Samalkot–Kakinada Bypass Road', 'Sarpavaram Road', 'Temple Street', 'Tilak Street', 'Toorangi Road',
+  'Yanam Road', 'Atchampeta Junction', 'Balaji Cheruvu Centre', 'Bhanugudi Junction', 'Church Square',
+  'Dairy Farm Centre', 'Gandhi Centenary Junction', 'Ghati Centre', 'Gold Market', 'Kalpana Bridge Area',
+  'Karanamgari Junction', 'Kokila Centre', 'Munsiff Junction', 'Padmapriya Junction', 'Sarpavaram Junction',
+  'Three Temples Junction', 'Anchorage Port Area', 'Collectorate Area', 'District Court Area',
+  'ESI Hospital Area', 'Fishing Harbour', 'Government General Hospital (GGH) Area', 'Industrial Area',
+  'JNTU Kakinada Area', 'Kakinada Deep Water Port', 'Kakinada Port Area', 'Kakinada Port Railway Station Area',
+  'Kakinada Town Railway Station Area', 'NFCL Township', 'NTR Beach Area', 'RTC Complex', 'RTO Office Area',
+  'Gaigolupadu', 'Madhura Nagar', 'Rayudupalem', 'Swamy Nagar', 'Kakinada SEZ Area', 'Sarpavaram outskirts',
+].sort((left, right) => left.localeCompare(right));
 
 export function toServicePayload(service: ServiceRequest): Record<string, unknown> {
   const payload: Record<string, unknown> = {
@@ -177,7 +177,7 @@ export async function loadServiceData(client: SupabaseClient): Promise<{
   const [services, technicians] = await Promise.allSettled([
     loadAllServices(),
     client.from('employees').select('id,empId,name,phone,status')
-      .in('role', ['technician', 'helper']),
+      .in('role', ['technician', 'helper', 'service']),
   ]);
   const errors: string[] = [];
   const result: { services?: ServiceRequest[]; technicians?: ServiceTechnician[]; error?: string } = {};

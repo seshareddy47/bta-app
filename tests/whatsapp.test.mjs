@@ -34,6 +34,20 @@ test('message generator includes available ticket details and omits unavailable 
   assert.doesNotMatch(message, /undefined|null|database-id-must-not-be-included|Product Category:/);
 });
 
+test('general service is labeled correctly in single and batch messages', () => {
+  const ticket = {
+    id: 'one', serialNo: 'SN-1', serviceNo: 'SRV-1', complaintDate: '2026-11-10',
+    customerName: 'Anita', mobile: '', area: 'Ashok Nagar', townVillage: 'Kakinada',
+    invoiceNumber: '', invoiceDate: '', modelNumber: '', complaintType: 'general-service',
+    attendedDate: '', technicianId1: '', technicianName1: '', technicianId2: '', technicianName2: '',
+    status: 'open', notes: '',
+  };
+  const technician = { name: 'Ajith', phone: '9154242341' };
+  assert.match(generateTechnicianWhatsAppMessage(ticket, technician), /Service Type: General Service/);
+  assert.match(generateTechnicianWhatsAppBatchMessage([ticket], technician, 'Ashok Nagar', 'Kakinada'),
+    /Service Type: General Service/);
+});
+
 test('WhatsApp URL encodes the message and rejects invalid numbers', () => {
   const url = buildTechnicianWhatsAppUrl('+91 98765 43210', '*Ticket*\nHello there');
   assert.match(url, /^https:\/\/wa\.me\/919876543210\?/);

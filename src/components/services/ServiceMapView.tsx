@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { useData } from '../../context/DataContext';
 import { supabase } from '../../lib/supabaseClient';
 import { formatDate } from '../../utils/helpers';
+import { COMPLAINT_TYPE_LABELS } from '../../utils/complaintTypes';
 import {
   ACTIVE_SERVICE_STATUSES,
   groupServicesByArea,
@@ -35,17 +36,6 @@ const STATUS_LABELS: Record<ServiceStatus, string> = {
   completed: 'Completed',
   cancelled: 'Cancelled',
   urgent: 'Urgent',
-};
-
-const COMPLAINT_LABELS: Record<string, string> = {
-  installation: 'Installation',
-  'gas-refill': 'Gas Refill',
-  repair: 'Repair',
-  maintenance: 'Maintenance',
-  'noise-issue': 'Noise Issue',
-  'water-leakage': 'Water Leakage',
-  'remote-issue': 'Remote Issue',
-  other: 'Other',
 };
 
 interface Props {
@@ -224,6 +214,17 @@ export function ServiceMapView({ active, onViewTicket }: Props) {
     [coordinates, filteredServices],
   );
   const mappedGroups = useMemo(() => groups.filter((group) => group.coordinates), [groups]);
+  const markerGroups = useMemo(() => {
+    const markers = new Map<string, ServiceAreaGroup[]>();
+    for (const group of mappedGroups) {
+      if (!group.coordinates) continue;
+      const key = JSON.stringify([group.coordinates.latitude, group.coordinates.longitude]);
+      const atPosition = markers.get(key) ?? [];
+      atPosition.push(group);
+      markers.set(key, atPosition);
+    }
+    return [...markers.entries()];
+  }, [mappedGroups]);
   const unmappedGroups = useMemo(() => groups.filter((group) => !group.coordinates), [groups]);
   const townCount = useMemo(() => new Set(groups.map((group) => normalizeLocationName(group.town))).size, [groups]);
   const hasFilters = townFilter !== 'all' || areaFilter !== 'all'
@@ -286,7 +287,7 @@ export function ServiceMapView({ active, onViewTicket }: Props) {
         Service data could not be refreshed: {servicesError}
       </div>}
       {coordinatesError && <div className="service-map__notice" role="status">
-        Area coordinates are unavailable. Tickets will remain listed as unmapped until the coordinate migration is applied and mappings are entered.
+        Area coordinates are unavailable. Supplied town locations can still be shown approximately; other tickets will remain unmapped.
       </div>}
       {tileError && <div className="service-map__notice" role="alert">
         OpenStreetMap tiles could not be loaded. Check your connection and refresh the map.
@@ -307,24 +308,26 @@ export function ServiceMapView({ active, onViewTicket }: Props) {
             eventHandlers={{ tileerror: () => setTileError(true), load: () => setTileError(false) }}
           />
           <MapViewport groups={mappedGroups} active={active} />
-          {mappedGroups.map((group) => (
-            <Marker key={group.key} position={[group.coordinates!.latitude, group.coordinates!.longitude]}
+          {markerGroups.map(([key, atPosition]) => (
+            <Marker key={key} position={[atPosition[0].coordinates!.latitude, atPosition[0].coordinates!.longitude]}
               icon={divIcon({
                 className: 'service-map__marker-icon',
-                html: `<span class="service-map__marker-count">${group.tickets.length}</span>`,
+                html: `<span class="service-map__marker-count">${atPosition.reduce((count, group) => count + group.tickets.length, 0)}</span>`,
                 iconSize: [42, 42],
                 iconAnchor: [21, 21],
               })}
-              title={`${group.tickets.length} active tickets in ${group.area}, ${group.town}`}
+              title={atPosition.map((group) => `${group.area}, ${group.town}`).join('; ')}
               eventHandlers={{ click: (event) => event.target.openPopup() }}>
               <Tooltip direction="top" offset={[0, -18]}>
-                {group.area}, {group.town}: {group.tickets.length} active {group.tickets.length === 1 ? 'ticket' : 'tickets'}
+                {atPosition.map((group) => `${group.area}, ${group.town}${group.coordinatePrecision === 'town' ? ' (approximate town location)' : ''}`).join('; ')}
               </Tooltip>
               <Popup className="service-map__popup" autoClose closeOnClick>
                 <div className="service-map__popup-content">
+                  {atPosition.map((group) => <div key={group.key}>
                   <div className="service-map__popup-heading">
                     <strong>{group.area}</strong>
                     <span>{group.town}</span>
+                    {group.coordinatePrecision === 'town' && <span>Approximate town location</span>}
                     <span>{group.tickets.length} active {group.tickets.length === 1 ? 'ticket' : 'tickets'}</span>
                     <button className="btn btn--primary btn--sm" type="button"
                       onClick={(event) => {
@@ -344,7 +347,7 @@ export function ServiceMapView({ active, onViewTicket }: Props) {
                           </span>
                         </div>
                         <span>{service.customerName || 'Customer not recorded'}</span>
-                        <span>{COMPLAINT_LABELS[service.complaintType] ?? service.complaintType}</span>
+                        <span>{COMPLAINT_TYPE_LABELS[service.complaintType] ?? service.complaintType}</span>
                         {service.notes && <span className="service-map__ticket-notes">{service.notes}</span>}
                         <span>Technician: {assignedTechnicianNames(service, technicians).join(', ') || 'Unassigned'}</span>
                         <span>Created: {ticketDate(service)}</span>
@@ -353,6 +356,7 @@ export function ServiceMapView({ active, onViewTicket }: Props) {
                       </article>
                     ))}
                   </div>
+                  </div>)}
                 </div>
               </Popup>
             </Marker>
@@ -551,7 +555,7 @@ function ServiceAreaBatchDialog({ group, onClose }: { group: ServiceAreaGroup; o
             <div className="service-area-batch__ticket" key={ticket.id}>
               <strong>{ticket.serviceNo || ticket.serialNo || 'Service ticket'}</strong>
               <span>{ticket.customerName || 'Customer not recorded'}</span>
-              <span>{COMPLAINT_LABELS[ticket.complaintType] ?? ticket.complaintType}</span>
+              <span>{COMPLAINT_TYPE_LABELS[ticket.complaintType] ?? ticket.complaintType}</span>
             </div>
           ))}
           {activeTickets.length === 0 && <p className="form-hint">No active tickets remain in this area.</p>}
@@ -629,7 +633,7 @@ export function ServiceTicketDialog({ service, onClose }: { service: ServiceRequ
     ['Mobile', service.mobile || '—'],
     ['Town', service.townVillage?.trim() || 'Unknown town'],
     ['Area', service.area?.trim() || 'Unknown area'],
-    ['Service Type', COMPLAINT_LABELS[service.complaintType] ?? service.complaintType],
+    ['Service Type', COMPLAINT_TYPE_LABELS[service.complaintType] ?? service.complaintType],
     ['Technician 1', technicianName(service, 1, []) || 'Unassigned'],
     ['Technician 2', technicianName(service, 2, []) || 'Unassigned'],
     ['Status', STATUS_LABELS[service.status] ?? service.status],

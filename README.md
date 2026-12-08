@@ -15,6 +15,8 @@ For email confirmation, set the Supabase Authentication URL Configuration **Site
 
 On the Service page, Urgent includes only open requests whose complaint date is more than five calendar days ago. The Urgent count appears when there are matching requests. These requests retain their Open status in the table and are also included in the Open count and filter. Existing manually marked Urgent statuses are retained until changed, appear as legacy statuses in the table, and are not included in the Urgent count.
 
+New service serial numbers use `SN` followed by the current year in India and a per-year number padded to at least three digits, for example `SN2026001`. Existing serial numbers remain unchanged.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

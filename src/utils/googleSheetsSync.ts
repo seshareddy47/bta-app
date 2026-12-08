@@ -1,23 +1,13 @@
 // Sync helper for the Service tab <-> Google Sheet (via a Google Apps Script Web App).
 // See google-apps-script/README.md for deployment instructions.
 import type { ComplaintType, ServiceRequest, ServiceStatus } from '../types';
+import { COMPLAINT_TYPE_LABELS } from './complaintTypes';
 
 const WEB_APP_URL = import.meta.env.VITE_SHEETS_WEB_APP_URL;
 
 export function isSheetsSyncEnabled(): boolean {
   return Boolean(WEB_APP_URL);
 }
-
-const COMPLAINT_TYPE_LABELS: Record<ComplaintType, string> = {
-  installation: 'Installation',
-  'gas-refill': 'Gas Refill',
-  repair: 'Repair',
-  maintenance: 'Maintenance',
-  'noise-issue': 'Noise Issue',
-  'water-leakage': 'Water Leakage',
-  'remote-issue': 'Remote Issue',
-  other: 'Other',
-};
 
 const STATUS_LABELS: Record<ServiceStatus, string> = {
   open: 'Open',

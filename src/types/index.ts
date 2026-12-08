@@ -140,13 +140,13 @@ export interface Sale {
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 export type ComplaintType =
-  | 'installation' | 'gas-refill' | 'repair' | 'maintenance'
+  | 'installation' | 'gas-refill' | 'repair' | 'maintenance' | 'general-service'
   | 'noise-issue' | 'water-leakage' | 'remote-issue' | 'other';
 export type ServiceStatus = 'open' | 'in-progress' | 'completed' | 'cancelled' | 'urgent';
 
 export interface ServiceRequest {
   id: string;
-  serialNo: string;           // AC unit serial number — DB-generated, immutable, blank until saved
+  serialNo: string;           // DB-generated service identifier, immutable, blank until saved
   serviceNo: string;          // optional, manually entered; blank if not set
   complaintDate: string;      // ISO date
   customerName: string;
